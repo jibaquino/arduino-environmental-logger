@@ -132,6 +132,24 @@ inline void readFromSDByName(const char* fname) {
   f.close();
 }
 
+// List all files in SD root directory
+inline void listFilesOnSD() {
+  File root = SD.open("/");
+  if (!root) {
+    Serial.println(F("SD root open failed."));
+    return;
+  }
+  Serial.println(F("SD Card files:"));
+  File entry = root.openNextFile();
+  while (entry) {
+    Serial.print("  ");
+    Serial.println(entry.name());
+    entry.close();
+    entry = root.openNextFile();
+  }
+  root.close();
+}
+
 // Clear a file from SD and reset line counter if today
 inline void clearFromSDByName(const char* fname) {
   if (SD.exists(fname)) {

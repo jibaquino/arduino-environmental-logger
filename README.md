@@ -6,9 +6,11 @@ This project is a resilient Arduino data logger for temperature and humidity, de
 
 - Logs temperature and humidity from DHT22 sensors at configurable intervals.
 - Resilient real-time clock: falls back to internal millis timing if RTC/I2C fails, auto-recovers.
-- Data logged to SD card in CSV, with line number and timestamp.
+- Data logged to SD card in CSV, **one row per sensor** with columns: No., Timestamp, Sensor Pin, Temperature, Humidity.
+- Logging ensures each sensor record is accurately time-stamped, even if the date changes at midnight during the logging process.
+- The No. column persists and continues across resets/power interruptions for each day's file.
 - 16x2 LCD cycles through sensor readings and shows time and free RAM.
-- Serial commands for file management, logging, configuration, and clock setting.
+- Serial commands for file management, logging, configuration, clock setting, **and listing files**.
 
 ---
 
@@ -73,6 +75,18 @@ To change DHT sensor pins or add more sensors:
 
 ---
 
+## CSV Logging & File Behavior
+
+- **Format:** Each reading event produces one row per sensor, with columns:
+  ```
+  No.,Timestamp,Sensor Pin,Temperature,Humidity
+  ```
+- Timestamps and filenames are individually checked per sensor. If a group logging event happens across midnight, each row is guaranteed to record its correct date and go to the correct file.
+- The No. column is assigned by counting the number of rows already present in each file and resumes correctly after Arduino resets or power failures. New files start at 1.
+- Each file is only open for the short duration needed to write a record; it is not left open between events for data safety.
+
+---
+
 ## Usage
 
 ### Uploading
@@ -83,6 +97,8 @@ To change DHT sensor pins or add more sensors:
 
 Connect at 9600 baud to the Arduino Serial Monitor or another terminal. Supported commands:
 
+- **F**  
+  List all files present at the root of the SD card.
 - **R [YYYYMMDD|YYYY-MM-DD]**  
   Read today's (or specific date's) CSV log from SD.
 - **C [YYYYMMDD|YYYY-MM-DD]**  
@@ -94,7 +110,7 @@ Connect at 9600 baud to the Arduino Serial Monitor or another terminal. Supporte
 - **I \<seconds\>**  
   Set how many seconds between sensor displays on LCD (minimum 1 second, maximum any int).
 
-Any other input prints the help message.
+Any other input prints the help message with a list of valid commands.
 
 ---
 

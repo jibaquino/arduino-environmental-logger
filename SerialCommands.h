@@ -29,13 +29,17 @@ inline bool parseDateToFilename(const char* s, char* out, size_t outSize) {
   return true;
 }
 
-// Serial command handler (call in loop)
 inline void checkSerialInput() {
   while (Serial.available() > 0) {
     char c = Serial.read();
     if (c == '\n' || c == '\r') continue;
     c = toupper(c);
     switch (c) {
+      case 'F': {
+        // List all SD files
+        listFilesOnSD();
+        break;
+      }
       case 'R': {
         // Read file
         char buf[32]; uint8_t idx = 0;
@@ -127,8 +131,8 @@ inline void checkSerialInput() {
         break;
       }
       default:
-        Serial.println(F("Commands: R[ date], C[ date], L, TYYYY-MM-DD hh:mm:ss, I <seconds>"));
-        Serial.println(F("date formats: YYYYMMDD or YYYY-MM-DD"));
+        Serial.println(F("Commands: F, R[ date], C[ date], L, TYYYY-MM-DD hh:mm:ss, I <seconds>"));
+        Serial.println(F("F = list files, date formats: YYYYMMDD or YYYY-MM-DD"));
         break;
     }
   }
