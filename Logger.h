@@ -66,12 +66,8 @@ inline bool writeCsvRow(File& f, unsigned long lineNo, const char* timestamp, ui
   return true;
 }
 
-// SD card log action: open file, write header, add per-sensor rows
+// SD card log action: open file, write header, add per-sensor rows (handles midnight/date change per sensor)
 inline void logOnceHelper() {
-  DateTime now = getNowSafe();
-  setDailyFilename(now);
-  formatTimestamp(now, tsBuf, sizeof(tsBuf));
-
   float temps[NUM_SENSORS];
   float hums[NUM_SENSORS];
   bool hasT[NUM_SENSORS];
@@ -86,16 +82,45 @@ inline void logOnceHelper() {
     lastHasH[i]  = hasH[i];
   }
 
-  File f = SD.open(currentFileName, FILE_WRITE);
-  if (!f) {
-    Serial.println(F("[sd] open failed"));
-  } else {
-    writeHeaderIfEmpty(f);
-    for (uint8_t i = 0; i < NUM_SENSORS; i++) {
-      lineCounter++;
-      writeCsvRow(f, lineCounter, tsBuf, DHT_PINS[i], temps[i], hasT[i], hums[i], hasH[i]);
+  char prevFileName[16] = "";
+  unsigned long localLineCounter = 0;
+
+  for (uint8_t i = 0; i < NUM_SENSORS; i++) {
+    // Capture current timestamp and filename for each sensor
+    DateTime now = getNowSafe();
+    char thisFileName[16];
+    setDailyFilename(now);
+    strncpy(thisFileName, currentFileName, sizeof(thisFileName));
+    thisFileName[sizeof(thisFileName)-1] = 0;
+    formatTimestamp(now, tsBuf, sizeof(tsBuf));
+
+    // If the file changed vs. previous sensor, reload line count
+    if (strcmp(thisFileName, prevFileName) != 0) {
+      localLineCounter = 0;
+      if (sdReady && SD.exists(thisFileName)) {
+        localLineCounter = countDataLinesInFile(thisFileName);
+      }
+      strncpy(prevFileName, thisFileName, sizeof(prevFileName));
+      prevFileName[sizeof(prevFileName)-1] = 0;
     }
+
+    File f = SD.open(thisFileName, FILE_WRITE);
+    if (!f) {
+      Serial.println(F("[sd] open failed"));
+      continue;
+    }
+    writeHeaderIfEmpty(f);
+    localLineCounter++;
+    writeCsvRow(f, localLineCounter, tsBuf, DHT_PINS[i], temps[i], hasT[i], hums[i], hasH[i]);
     f.close();
+
+    // If writing to today's file, update global lineCounter
+    DateTime todayNow = getNowSafe();
+    char todayFileName[16];
+    setDailyFilename(todayNow);
+    if (strcmp(thisFileName, todayFileName) == 0) {
+      lineCounter = localLineCounter;
+    }
   }
 }
 
