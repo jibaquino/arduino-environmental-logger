@@ -38,42 +38,35 @@ inline unsigned long countDataLinesInFile(const char* fname) {
   return lines;
 }
 
-// Write CSV header if file is empty
 inline void writeHeaderIfEmpty(File& f) {
   if (f && f.size() == 0) {
-    f.print(F("line,timestamp"));
-    for (uint8_t i = 0; i < NUM_SENSORS; i++) {
-      f.print(F(",t")); f.print(i + 1);
-      f.print(F(",rh")); f.print(i + 1);
-    }
-    f.println();
+    f.println(F("No.,Timestamp,Sensor Pin,Temperature,Humidity"));
   }
 }
 
-// Write a new CSV record (single row), returns true on success
-inline bool writeCsvRecord(File& f, unsigned long lineNo, const char* timestamp,
-  float temps[], bool hasT[], float hums[], bool hasH[], uint8_t count)
+// Write CSV row for one sensor (returns true on success)
+inline bool writeCsvRow(File& f, unsigned long lineNo, const char* timestamp, uint8_t pin, float temp, bool hasT, float hum, bool hasH)
 {
   f.print(lineNo);
   f.print(',');
   f.print(timestamp);
-  for (uint8_t i = 0; i < count; i++) {
-    f.print(',');
-    if (hasT[i]) {
-      dtostrf(temps[i], 0, 2, tBuf);
-      f.print(tBuf);
-    }
-    f.print(',');
-    if (hasH[i]) {
-      dtostrf(hums[i], 0, 2, hBuf);
-      f.print(hBuf);
-    }
+  f.print(',');
+  f.print(pin);
+  f.print(',');
+  if (hasT) {
+    dtostrf(temp, 0, 2, tBuf);
+    f.print(tBuf);
+  }
+  f.print(',');
+  if (hasH) {
+    dtostrf(hum, 0, 2, hBuf);
+    f.print(hBuf);
   }
   f.println();
   return true;
 }
 
-// SD card log action: open file, write header, add row
+// SD card log action: open file, write header, add per-sensor rows
 inline void logOnceHelper() {
   DateTime now = getNowSafe();
   setDailyFilename(now);
@@ -98,8 +91,10 @@ inline void logOnceHelper() {
     Serial.println(F("[sd] open failed"));
   } else {
     writeHeaderIfEmpty(f);
-    lineCounter++;
-    writeCsvRecord(f, lineCounter, tsBuf, temps, hasT, hums, hasH, NUM_SENSORS);
+    for (uint8_t i = 0; i < NUM_SENSORS; i++) {
+      lineCounter++;
+      writeCsvRow(f, lineCounter, tsBuf, DHT_PINS[i], temps[i], hasT[i], hums[i], hasH[i]);
+    }
     f.close();
   }
 }
