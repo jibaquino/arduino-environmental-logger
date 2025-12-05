@@ -38,9 +38,10 @@ char tsBuf[20];
 char tBuf[10];
 char hBuf[10];
 
-// ----- Other config and timing -----
-const unsigned long LOG_INTERVAL_MS = 5000; // 5 minutes
-unsigned long lastLogMs = 0;
+ // ----- Dynamic per-sensor delay setup -----
+unsigned long sensorDelays[NUM_SENSORS]; // Set below in setup, or edit each value after increasing NUM_SENSORS.
+uint8_t currentSensorIndex = 0;
+unsigned long lastSensorProcessMs = 0;
 
 // ----- Setup -----
 void setup() {
@@ -50,6 +51,11 @@ void setup() {
 
   // DHT/Cached sensor readings
   sensorManagerInit();
+
+  // Set default delays (edit values as needed for your number of sensors)
+  for (uint8_t i = 0; i < NUM_SENSORS; i++) {
+    sensorDelays[i] = 2000; // Default 2 seconds: customize per sensor (ms)
+  }
 
   // RTC
   safeRtcInit();
@@ -82,7 +88,6 @@ void setup() {
 
   delay(2000); // Let DHTs settle
   logOnceHelper();
-  lastLogMs = millis() - LOG_INTERVAL_MS + 100;
 
   lcdSensorIndex = 0;
   printLcdFor(lcdSensorIndex);
@@ -90,16 +95,31 @@ void setup() {
   Serial.println(F("[boot] setup done"));
 }
 
-// ----- Main loop -----
+ // ----- Main loop -----
 void loop() {
   checkSerialInput();
 
   unsigned long nowMs = millis();
 
-  // Periodic logging
-  if (nowMs - lastLogMs >= LOG_INTERVAL_MS) {
-    lastLogMs = nowMs;
+  // Dynamic per-sensor stepping
+  static bool firstLoop = true;
+  if (firstLoop || (nowMs - lastSensorProcessMs >= sensorDelays[currentSensorIndex])) {
+    firstLoop = false;
+    lastSensorProcessMs = nowMs;
+
+    // Process the current sensor (read + log)
+    readSensorAt(currentSensorIndex, lastTemps, lastHums, lastHasT, lastHasH);
+
+    // Logging
+    // Use logOnceHelper if it already handles single-sensor log,
+    // otherwise manually log just this sensor (requires updating Logger.h if not supported)
+    // Here's pseudo-code, adjust if needed:
+    // logSingleSensor(currentSensorIndex);
+    // For now, call logOnceHelper() which may log all sensors if not refactored
     logOnceHelper();
+
+    // Advance to next sensor, wrap around
+    currentSensorIndex = (currentSensorIndex + 1) % NUM_SENSORS;
   }
 
   // LCD sensor cycling

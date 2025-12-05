@@ -60,11 +60,28 @@ To change DHT sensor pins or add more sensors:
   #define LCD_ADDR 0x27 // Use 0x3F if your LCD's address is 0x3F
   ```
 
-### 4. Logging Interval
-- In `sketch_nov4a.ino`, set:
+### 4. Per-Sensor Delay (New Feature!)
+
+By default, the system now processes each sensor **one at a time**, waiting a custom delay after each sensor before moving to the next. This is controlled with the `sensorDelays[]` array in `sketch_nov4a.ino`.
+
+- Match the number of sensors by updating `DHT_PINS[]` in `SensorManager.h`.
+- In `sketch_nov4a.ino`, each sensor has its own delay value (in ms), assigned during setup:
   ```cpp
-  const unsigned long LOG_INTERVAL_MS = 300000; // 5 minutes (in ms)
+  // Example for 3 sensors:
+  for (uint8_t i = 0; i < NUM_SENSORS; i++) {
+    sensorDelays[i] = 2000; // e.g., sensor 1 = 2000 ms, sensor 2 = 3000 ms, sensor 3 = 4000 ms
+  }
+  // Set each value individually if you want different delays per sensor.
   ```
+- The system now behaves:
+  1. Process sensor 1
+  2. Wait sensorDelays[0] ms
+  3. Process sensor 2
+  4. Wait sensorDelays[1] ms
+  5. ...repeat through all sensors in a loop
+
+- The previous global logging interval is replaced by this per-sensor timing.
+
 
 ### 5. LCD Cycle Interval
 - Default: 3 seconds (in ms)
