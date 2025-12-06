@@ -13,16 +13,17 @@
 #include <string.h>
 
 #include "SensorGlobals.h"
+#include <avr/pgmspace.h>
 
-unsigned int NUM_SENSORS = 6;
+// RAM: arrays for values, pins, delays, plus labels as PROGMEM
 uint8_t sensorPins[MAX_SENSORS]   = {6, 7, 8, 9, 2, 3};
-const char *sensorLabels[MAX_SENSORS]   = {"MERCURY", "VENUS", "EARTH", "MARS", "JUPITER", "SATURN"};
+const char sensorLabels[MAX_SENSORS][7] PROGMEM = {"MERC", "VENS", "EARTH", "MARS", "JUPTR", "SATRN"};
 unsigned long sensorSeqDelays[MAX_SENSORS] = {5000, 10000, 15000, 15000, 15000, 3000};
+uint8_t NUM_SENSORS = 6;
 float lastTemps[MAX_SENSORS] = {0};
 float lastHums[MAX_SENSORS] = {0};
-bool  lastHasT[MAX_SENSORS] = {false};
-bool  lastHasH[MAX_SENSORS] = {false};
-DateTime lastReadTimes[MAX_SENSORS];
+// Save RAM: drop hasT/hasH entirely, store NAN for invalid
+uint32_t lastReadTimes[MAX_SENSORS];
 
 void setup() {
   initSerialSubsystem();
@@ -39,27 +40,32 @@ void setup() {
   Serial.println(F("[boot] setup done"));
 }
 
+// New: readAndStoreSensor, use NAN for invalid values
 void readAndStoreSensor(uint8_t idx) {
-  float t = 0.0f, h = 0.0f;
-  bool hasT = false, hasH = false;
+  float t, h;
+  bool hasT, hasH;
   readSensorByPin(sensorPins[idx], &t, &h, &hasT, &hasH);
-  lastTemps[idx] = t;
-  lastHums[idx] = h;
-  lastHasT[idx] = hasT;
-  lastHasH[idx] = hasH;
-  lastReadTimes[idx] = getNowSafe();
+  lastTemps[idx] = hasT ? t : NAN;
+  lastHums[idx]  = hasH ? h : NAN;
+  // Save RTC time as unix epoch (seconds since 1970)
+  lastReadTimes[idx] = getNowSafe().unixtime();
 }
 
 void logSensor(uint8_t idx) {
+  // Fetch label from PROGMEM into RAM buffer for SD log
+  char labelBuf[7];
+  strncpy_P(labelBuf, sensorLabels[idx], 6);
+  labelBuf[6] = '\0';
+
   logSingleSensorIdx(
     idx,
     lastReadTimes[idx],
-    sensorLabels[idx],
+    labelBuf,
     sensorPins[idx],
     lastTemps[idx],
-    lastHasT[idx],
+    !isnan(lastTemps[idx]),
     lastHums[idx],
-    lastHasH[idx]
+    !isnan(lastHums[idx])
   );
 }
 

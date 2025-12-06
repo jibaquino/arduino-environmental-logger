@@ -47,16 +47,24 @@ inline void printLcdFor(uint8_t idx) {
   LiquidCrystal_I2C& lcd = getLcd();
   DateTime ts = lastReadTimes[idx];
 
-  // Format label: max 5 chars
+  // Format label: max 5 chars (fetch from PROGMEM)
   char labelBuf[6];
-  strncpy(labelBuf, sensorLabels[idx], 5);
+  strncpy_P(labelBuf, sensorLabels[idx], 5);
   labelBuf[5] = '\0';
 
   // Line 1: HH:mm:ss Txx.xxC
   char tb[10];
-  if (lastHasT[idx]) dtostrf(lastTemps[idx], 0, 2, tb); else strcpy(tb, "--.--");
+  if (!isnan(lastTemps[idx])) dtostrf(lastTemps[idx], 0, 2, tb); else strcpy(tb, "--.--");
   char line1[LCD_COLS + 1];
-  snprintf(line1, sizeof(line1), "%02u:%02u:%02u T%sC", ts.hour(), ts.minute(), ts.second(), tb);
+  uint32_t ts_epoch = lastReadTimes[idx];
+  uint8_t h = 0, m = 0, s = 0;
+  if (ts_epoch) {
+    DateTime ts(ts_epoch);
+    h = ts.hour();
+    m = ts.minute();
+    s = ts.second();
+  }
+  snprintf(line1, sizeof(line1), "%02u:%02u:%02u T%sC", h, m, s, tb);
 
   // Line 2: 02R1LMA RH99.20%
   char labelFixed[6];
@@ -66,7 +74,7 @@ inline void printLcdFor(uint8_t idx) {
   labelFixed[5] = '\0';
 
   char hb[10], rhOut[12];
-  if (lastHasH[idx]) {
+  if (!isnan(lastHums[idx])) {
     if ((int)(lastHums[idx] + 0.05) >= 100) {
       strcpy(hb, "100.0");
       snprintf(rhOut, sizeof(rhOut), "RH%s%%", hb);
