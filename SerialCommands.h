@@ -71,7 +71,7 @@ inline void checkSerialInput() {
         if (buf[0] == 0) {
           DateTime now = getNowSafe();
           setDailyFilename(now);
-          strncpy(fname, currentFileName, sizeof(fname));
+          strncpy(fname, getCurrentFileName(), sizeof(fname));
           fname[sizeof(fname)-1] = 0;
           clearFromSDByName(fname);
         } else if (parseDateToFilename(buf, fname, sizeof(fname))) {

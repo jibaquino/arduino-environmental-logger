@@ -18,42 +18,14 @@ Sensor sensor2 = initializeSensor(8, "EARTH");
 
 LiquidCrystal_I2C lcd(LCD_ADDR, LCD_COLS, LCD_ROWS);
 
-char currentFileName[16] = "";
-bool sdReady = false;
-unsigned long lineCounter = 0;
-char tsBuf[20];
-char tBuf[10];
-char hBuf[10];
-
 void setup() {
   Serial.begin(9600);
   delay(200);
   Serial.println(F("[boot] start"));
 
   initRtcSubsystem();
-
-  pinMode(SD_CS_PIN, OUTPUT);
-  SPI.begin();
-#if defined(__AVR__)
-  SPI.setClockDivider(SPI_CLOCK_DIV8);
-#endif
-  if (!SD.begin(SD_CS_PIN)) {
-    Serial.println(F("SD init failed! Check wiring and card."));
-    sdReady = false;
-  } else {
-    Serial.println(F("SD card ready."));
-    sdReady = true;
-  }
-
+  initLoggerSubsystem();
   lcdInit();
-
-  DateTime now = getNowSafe();
-  setDailyFilename(now);
-  if (sdReady && SD.exists(currentFileName)) {
-    lineCounter = countDataLinesInFile(currentFileName);
-  } else {
-    lineCounter = 0;
-  }
 
   delay(2000); // Let DHTs settle
 

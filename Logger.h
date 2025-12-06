@@ -3,21 +3,22 @@
 
 #include <Arduino.h>
 #include <SD.h>
+#include <SPI.h>
 #include "SensorManager.h"
 #include "RtcHelper.h"
 #include "Utils.h"
 
 #define SD_CS_PIN 10
 
-extern char currentFileName[16];
-extern bool sdReady;
-extern unsigned long lineCounter;
-extern char tsBuf[20];
-extern char tBuf[10];
-extern char hBuf[10];
+inline char* getCurrentFileName() { static char name[16] = ""; return name; }
+inline bool& getSdReady() { static bool ready = false; return ready; }
+inline unsigned long& getLineCounter() { static unsigned long cnt = 0; return cnt; }
+inline char* getTsBuf() { static char buf[20]; return buf; }
+inline char* getTBuf() { static char buf[10]; return buf; }
+inline char* getHBuf() { static char buf[10]; return buf; }
 
 inline void setDailyFilename(const DateTime& t) {
-  snprintf(currentFileName, sizeof(currentFileName), "%04u%02u%02u.csv", t.year(), t.month(), t.day());
+  snprintf(getCurrentFileName(), 16, "%04u%02u%02u.csv", t.year(), t.month(), t.day());
 }
 
 inline unsigned long countDataLinesInFile(const char* fname) {
@@ -39,6 +40,8 @@ inline void writeHeaderIfEmpty(File& f) {
 }
 
 inline bool writeCsvRow(File& f, unsigned long lineNo, const char* timestamp, const char* label, uint8_t pin, float temp, bool hasT, float hum, bool hasH) {
+  char* tBuf = getTBuf();
+  char* hBuf = getHBuf();
   f.print(lineNo);
   f.print(',');
   f.print(timestamp);
@@ -61,11 +64,16 @@ inline bool writeCsvRow(File& f, unsigned long lineNo, const char* timestamp, co
 }
 
 inline void logSingleSensor(const Sensor& sensor, const DateTime& ts) {
+  char* currentFileName = getCurrentFileName();
+  char* tsBuf = getTsBuf();
+  bool& sdReady = getSdReady();
+  unsigned long& lineCounter = getLineCounter();
+
   char thisFileName[16];
   setDailyFilename(ts);
   strncpy(thisFileName, currentFileName, sizeof(thisFileName));
   thisFileName[sizeof(thisFileName)-1] = 0;
-  formatTimestamp(ts, tsBuf, sizeof(tsBuf));
+  formatTimestamp(ts, tsBuf, 20);
 
   unsigned long localLineCounter = 0;
   if (sdReady && SD.exists(thisFileName)) {
@@ -115,6 +123,7 @@ inline void listFilesOnSD() {
 }
 
 inline void clearFromSDByName(const char* fname) {
+  unsigned long& lineCounter = getLineCounter();
   if (SD.exists(fname)) {
     if (SD.remove(fname)) {
       Serial.println(F("Log cleared."));
@@ -127,6 +136,29 @@ inline void clearFromSDByName(const char* fname) {
     }
   } else {
     Serial.println(F("No log file to clear."));
+  }
+}
+
+inline void initLoggerSubsystem() {
+  getSdReady() = false;
+  SPI.begin();
+#if defined(__AVR__)
+  SPI.setClockDivider(SPI_CLOCK_DIV8);
+#endif
+  pinMode(SD_CS_PIN, OUTPUT);
+  if (!SD.begin(SD_CS_PIN)) {
+    Serial.println(F("SD init failed! Check wiring and card."));
+    getSdReady() = false;
+  } else {
+    Serial.println(F("SD card ready."));
+    getSdReady() = true;
+  }
+  DateTime now = getNowSafe();
+  setDailyFilename(now);
+  if (getSdReady() && SD.exists(getCurrentFileName())) {
+    getLineCounter() = countDataLinesInFile(getCurrentFileName());
+  } else {
+    getLineCounter() = 0;
   }
 }
 
