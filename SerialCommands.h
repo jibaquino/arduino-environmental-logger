@@ -8,6 +8,12 @@
 #include "RtcHelper.h"
 #include "LcdDisplay.h"
 
+inline void initSerialSubsystem(unsigned long baud = 9600) {
+  Serial.begin(baud);
+  delay(200);
+  Serial.println(F("[boot] Serial initialized"));
+}
+
 inline bool parseDateToFilename(const char* s, char* out, size_t outSize) {
   if (!s) return false;
   while (*s == ' ' || *s == '\t') s++;

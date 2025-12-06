@@ -15,22 +15,20 @@
 Sensor sensor0 = initializeSensor(6, "MERCUR");
 Sensor sensor1 = initializeSensor(7, "VENUS");
 Sensor sensor2 = initializeSensor(8, "EARTH");
-
-LiquidCrystal_I2C lcd(LCD_ADDR, LCD_COLS, LCD_ROWS);
+Sensor* sensors[] = { &sensor0, &sensor1, &sensor2 };
+Sensor* sensorSeqPtrs[] = {&sensor0, &sensor1, &sensor2};
 
 void setup() {
-  Serial.begin(9600);
-  delay(200);
+  initSerialSubsystem();
   Serial.println(F("[boot] start"));
 
   initRtcSubsystem();
   initLoggerSubsystem();
-  lcdInit();
+  initLcdSubsystem();
 
   delay(2000); // Let DHTs settle
 
-  const Sensor* lcdSensors[] = { &sensor0, &sensor1, &sensor2 };
-  printLcdFor(lcdSensors[0]);
+  printLcdFor(sensors[0]);
 
   Serial.println(F("[boot] setup done"));
 }
@@ -42,7 +40,6 @@ void loop() {
   static unsigned long lastReadMs = 0;
   static uint8_t sensorSeq = 0;
   const unsigned long sensorSeqDelays[] = {5000, 10000, 15000};
-  Sensor* sensorSeqPtrs[] = {&sensor0, &sensor1, &sensor2};
 
   unsigned long nowMs = millis();
 
@@ -57,10 +54,9 @@ void loop() {
   static uint8_t lcdSensorIndex = 0;
   static unsigned long lastLcdMs = 0;
   const unsigned long lcdCycleMs = 3000;
-  const Sensor* lcdSensors[] = { &sensor0, &sensor1, &sensor2 };
   if (nowMs - lastLcdMs >= lcdCycleMs) {
     lastLcdMs = nowMs;
     lcdSensorIndex = (lcdSensorIndex + 1) % 3;
-    printLcdFor(lcdSensors[lcdSensorIndex]);
+    printLcdFor(sensors[lcdSensorIndex]);
   }
 }

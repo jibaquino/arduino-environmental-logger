@@ -11,11 +11,12 @@
 #define LCD_COLS 16
 #define LCD_ROWS 2
 
-extern LiquidCrystal_I2C lcd;
+inline LiquidCrystal_I2C& getLcd() { static LiquidCrystal_I2C lcd(LCD_ADDR, LCD_COLS, LCD_ROWS); return lcd; }
 extern char tBuf[10];
 extern char hBuf[10];
 
-inline void lcdInit() {
+inline void initLcdSubsystem() {
+  LiquidCrystal_I2C& lcd = getLcd();
   lcd.init();
   lcd.backlight();
   lcd.clear();
@@ -27,6 +28,7 @@ inline void lcdInit() {
 }
 
 inline void printLcdFor(const Sensor* sensor) {
+  LiquidCrystal_I2C& lcd = getLcd();
   DateTime now = getNowSafe();
 
   char label[7];
