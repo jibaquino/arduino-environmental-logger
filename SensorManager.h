@@ -7,14 +7,17 @@
 
  // Configuration constants for sensors
 #define DHTTYPE DHT22
-const uint8_t DHT_PINS[] = { 6, 7 }; // Adjust for your setup
-const char* DHT_LABELS[] = { "MERCUR", "VENUS" }; // Per-sensor label, max 6 chars, pad with spaces if shorter
-const unsigned long DHT_DELAYS[] = { 5000, 10000 }; // Per-sensor delay in ms, must match NUM_SENSORS
+const uint8_t DHT_PINS[] = { 6, 7, 8 }; // Adjust for your setup
+const char* DHT_LABELS[] = { "MERCUR", "VENUS", "EARTH" }; // Per-sensor label, max 6 chars, pad with spaces if shorter
+const unsigned long DHT_DELAYS[] = { 5000, 10000, 15000 }; // Per-sensor delay in ms, must match NUM_SENSORS
 const uint8_t NUM_SENSORS = sizeof(DHT_PINS) / sizeof(DHT_PINS[0]);
 static_assert(sizeof(DHT_LABELS)/sizeof(DHT_LABELS[0]) == NUM_SENSORS, "DHT_LABELS must match DHT_PINS");
 static_assert(sizeof(DHT_DELAYS)/sizeof(DHT_DELAYS[0]) == NUM_SENSORS, "DHT_DELAYS must match DHT_PINS");
 
- // Global sensor pointers and cached readings
+  // Global sensor objects and cached readings
+extern DHT dht0;
+extern DHT dht1;
+extern DHT dht2;
 extern DHT* dhts[NUM_SENSORS];
 extern float lastTemps[NUM_SENSORS];
 extern float lastHums[NUM_SENSORS];
@@ -26,8 +29,13 @@ extern uint8_t dhtFailedCount[NUM_SENSORS]; // Add in .ino: uint8_t dhtFailedCou
 
  // Call in setup to initialize DHTs
 inline void sensorManagerInit() {
+  dht0 = DHT(DHT_PINS[0], DHTTYPE);
+  dht1 = DHT(DHT_PINS[1], DHTTYPE);
+  dht2 = DHT(DHT_PINS[2], DHTTYPE);
+  dhts[0] = &dht0;
+  dhts[1] = &dht1;
+  dhts[2] = &dht2;
   for (uint8_t i = 0; i < NUM_SENSORS; i++) {
-    dhts[i] = new DHT(DHT_PINS[i], DHTTYPE);
     dhts[i]->begin();
     lastTemps[i] = 0.0f;
     lastHums[i]  = 0.0f;

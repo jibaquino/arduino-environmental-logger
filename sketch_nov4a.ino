@@ -20,7 +20,10 @@ bool rtcOk = false;
 unsigned long fallbackStartMs = 0;
 uint32_t fallbackEpoch = 0;
 
-DHT* dhts[NUM_SENSORS];
+DHT dht0(DHT_PINS[0], DHTTYPE);
+DHT dht1(DHT_PINS[1], DHTTYPE);
+DHT dht2(DHT_PINS[2], DHTTYPE);
+DHT* dhts[NUM_SENSORS] = { &dht0, &dht1, &dht2 };
 float lastTemps[NUM_SENSORS];
 float lastHums[NUM_SENSORS];
 bool lastHasT[NUM_SENSORS];
