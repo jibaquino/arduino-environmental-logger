@@ -63,7 +63,8 @@ inline bool writeCsvRow(File& f, unsigned long lineNo, const char* timestamp, co
   return true;
 }
 
-inline void logSingleSensor(const Sensor& sensor, const DateTime& ts) {
+inline void logSingleSensorIdx(uint8_t idx, const DateTime& ts,
+    const char* label, uint8_t pin, float lastTemp, bool lastHasT, float lastHum, bool lastHasH) {
   char* currentFileName = getCurrentFileName();
   char* tsBuf = getTsBuf();
   bool& sdReady = getSdReady();
@@ -87,7 +88,7 @@ inline void logSingleSensor(const Sensor& sensor, const DateTime& ts) {
   }
   writeHeaderIfEmpty(f);
   localLineCounter++;
-  writeCsvRow(f, localLineCounter, tsBuf, sensor.label, sensor.pin, sensor.lastTemp, sensor.lastHasT, sensor.lastHum, sensor.lastHasH);
+  writeCsvRow(f, localLineCounter, tsBuf, label, pin, lastTemp, lastHasT, lastHum, lastHasH);
   f.close();
 
   DateTime todayNow = getNowSafe();
