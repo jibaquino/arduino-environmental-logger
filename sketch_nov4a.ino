@@ -37,7 +37,7 @@ void setup() {
 
   printLcdFor(0);
 
-  Serial.println(F("[boot] setup done"));
+  // Serial.println(F("[boot] setup done"));
 }
 
 // New: readAndStoreSensor, use NAN for invalid values
