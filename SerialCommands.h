@@ -94,7 +94,6 @@ inline void checkSerialInput() {
         buf[idx] = 0;
         if (setRtcFromString(buf)) {
           Serial.println(F("RTC set."));
-          rtcOk = true;
         } else {
           Serial.println(F("Bad time. Use: TYYYY-MM-DD hh:mm:ss"));
         }

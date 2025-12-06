@@ -1,9 +1,9 @@
+#include "SerialCommands.h"
 #include "Utils.h"
 #include "RtcHelper.h"
 #include "SensorManager.h"
 #include "LcdDisplay.h"
 #include "Logger.h"
-#include "SerialCommands.h"
 #include <Wire.h>
 #include <SPI.h>
 #include <SD.h>
@@ -11,11 +11,6 @@
 #include "DHT.h"
 #include <Adafruit_Sensor.h>
 #include <string.h>
-
-RTC_DS3231 rtc;
-bool rtcOk = false;
-unsigned long fallbackStartMs = 0;
-uint32_t fallbackEpoch = 0;
 
 Sensor sensor0 = initializeSensor(6, "MERCUR");
 Sensor sensor1 = initializeSensor(7, "VENUS");
@@ -35,7 +30,7 @@ void setup() {
   delay(200);
   Serial.println(F("[boot] start"));
 
-  safeRtcInit();
+  initRtcSubsystem();
 
   pinMode(SD_CS_PIN, OUTPUT);
   SPI.begin();

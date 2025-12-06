@@ -6,10 +6,10 @@
 #include <Arduino.h>
 #include "Utils.h"
 
-extern RTC_DS3231 rtc;
-extern bool rtcOk;
-extern unsigned long fallbackStartMs;
-extern uint32_t fallbackEpoch;
+inline RTC_DS3231& getRtc() { static RTC_DS3231 rtc; return rtc; }
+inline bool& getRtcOk() { static bool rtcOk = false; return rtcOk; }
+inline unsigned long& getFallbackStartMs() { static unsigned long fallbackStartMs = 0; return fallbackStartMs; }
+inline uint32_t& getFallbackEpoch() { static uint32_t fallbackEpoch = 0; return fallbackEpoch; }
 
 #if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
   #define PIN_SDA A4
@@ -35,7 +35,11 @@ inline void recoverI2CBus() {
   Wire.setClock(100000);
 }
 
-inline void safeRtcInit() {
+inline void initRtcSubsystem() {
+  auto& rtc = getRtc();
+  auto& rtcOk = getRtcOk();
+  auto& fallbackStartMs = getFallbackStartMs();
+  auto& fallbackEpoch = getFallbackEpoch();
   Wire.begin();
   Wire.setClock(100000);
   rtcOk = rtc.begin();
@@ -53,6 +57,10 @@ inline void safeRtcInit() {
 }
 
 inline DateTime getNowSafe() {
+  auto& rtc = getRtc();
+  auto& rtcOk = getRtcOk();
+  auto& fallbackStartMs = getFallbackStartMs();
+  auto& fallbackEpoch = getFallbackEpoch();
   if (rtcOk) {
     return rtc.now();
   }
@@ -61,6 +69,10 @@ inline DateTime getNowSafe() {
 }
 
 inline bool setRtcFromString(const char* s) {
+  auto& rtc = getRtc();
+  auto& rtcOk = getRtcOk();
+  auto& fallbackStartMs = getFallbackStartMs();
+  auto& fallbackEpoch = getFallbackEpoch();
   int Y, M, D, h, m, s2;
   if (sscanf(s, "%d-%d-%d %d:%d:%d", &Y, &M, &D, &h, &m, &s2) == 6) {
     rtc.adjust(DateTime(Y, M, D, h, m, s2));
