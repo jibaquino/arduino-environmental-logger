@@ -93,12 +93,23 @@ def main():
         return datetime.now().strftime("%Y%m%d")
     
     if lines:
+        # Default to directory of executable, whether running as a script or bundled with PyInstaller
+        import sys
+        if getattr(sys, 'frozen', False):
+            default_dir = os.path.dirname(sys.executable)
+        else:
+            default_dir = os.path.dirname(os.path.abspath(__file__))
+        save_dir = input(f"Enter directory to save CSV file (or press Enter for program folder [{default_dir}]): ").strip()
+        if not save_dir:
+            save_dir = default_dir
+        os.makedirs(save_dir, exist_ok=True)
+
         # Determine date string for filename
         date_used = extract_date(lines, date)
-        # Find next available number for this date
+        # Find next available number for this date in the chosen directory
         n = 1
         while True:
-            out_filename = f"{date_used}-{n}.csv"
+            out_filename = os.path.join(save_dir, f"{date_used}-{n}.csv")
             if not os.path.exists(out_filename):
                 break
             n += 1

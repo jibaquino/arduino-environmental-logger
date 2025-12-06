@@ -1,0 +1,20 @@
+# macOS system files
+.DS_Store
+
+# Build output
+build/
+
+# Local development environment
+serial_env/
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# PyInstaller artifacts
+*.spec
+
+# VSCode directory (if present in future)
+.vscode/
