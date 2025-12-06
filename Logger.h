@@ -7,25 +7,19 @@
 #include "RtcHelper.h"
 #include "Utils.h"
 
-// SD card pin (configure as needed)
 #define SD_CS_PIN 10
 
-// Extern global variables (define in main file)
 extern char currentFileName[16];
 extern bool sdReady;
 extern unsigned long lineCounter;
-extern char tsBuf[20]; // Timestamp
-extern char tBuf[10];  // For dtostrf
-extern char hBuf[10];  // For dtostrf
+extern char tsBuf[20];
+extern char tBuf[10];
+extern char hBuf[10];
 
-// LOG_INTERVAL_MS will be configured in sketch as needed
-
-// Set daily CSV filename for current date
 inline void setDailyFilename(const DateTime& t) {
   snprintf(currentFileName, sizeof(currentFileName), "%04u%02u%02u.csv", t.year(), t.month(), t.day());
 }
 
-// Count data lines in a file (excluding header)
 inline unsigned long countDataLinesInFile(const char* fname) {
   File f = SD.open(fname, FILE_READ);
   if (!f) return 0;
@@ -34,7 +28,7 @@ inline unsigned long countDataLinesInFile(const char* fname) {
     if (f.read() == '\n') lines++;
   }
   f.close();
-  if (lines > 0) lines -= 1; // subtract header
+  if (lines > 0) lines -= 1;
   return lines;
 }
 
@@ -44,15 +38,12 @@ inline void writeHeaderIfEmpty(File& f) {
   }
 }
 
-// Write CSV row for one sensor (returns true on success)
-// Added: label parameter before pin
-inline bool writeCsvRow(File& f, unsigned long lineNo, const char* timestamp, const char* label, uint8_t pin, float temp, bool hasT, float hum, bool hasH)
-{
+inline bool writeCsvRow(File& f, unsigned long lineNo, const char* timestamp, const char* label, uint8_t pin, float temp, bool hasT, float hum, bool hasH) {
   f.print(lineNo);
   f.print(',');
   f.print(timestamp);
   f.print(',');
-  f.print(label); // Sensor label (no comma if blank, user should ensure proper format)
+  f.print(label);
   f.print(',');
   f.print(pin);
   f.print(',');
@@ -69,8 +60,6 @@ inline bool writeCsvRow(File& f, unsigned long lineNo, const char* timestamp, co
   return true;
 }
 
-// Log a single Sensor DTO (logs single row with its own timestamp and correct file handling)
-// Pin value now comes from inside the DTO, no external parameter needed
 inline void logSingleSensor(const Sensor& sensor, const DateTime& ts) {
   char thisFileName[16];
   setDailyFilename(ts);
@@ -93,7 +82,6 @@ inline void logSingleSensor(const Sensor& sensor, const DateTime& ts) {
   writeCsvRow(f, localLineCounter, tsBuf, sensor.label, sensor.pin, sensor.lastTemp, sensor.lastHasT, sensor.lastHum, sensor.lastHasH);
   f.close();
 
-  // If writing to today's file, update global lineCounter
   DateTime todayNow = getNowSafe();
   char todayFileName[16];
   setDailyFilename(todayNow);
@@ -102,9 +90,6 @@ inline void logSingleSensor(const Sensor& sensor, const DateTime& ts) {
   }
 }
 
-// logOnceHelper removed – log only explicitly as needed by user logic.
-
-// Read a file from SD and send to Serial
 inline void readFromSDByName(const char* fname) {
   File f = SD.open(fname, FILE_READ);
   if (!f) { Serial.println(F("Log file not found.")); return; }
@@ -112,7 +97,6 @@ inline void readFromSDByName(const char* fname) {
   f.close();
 }
 
-// List all files in SD root directory
 inline void listFilesOnSD() {
   File root = SD.open("/");
   if (!root) {
@@ -130,12 +114,10 @@ inline void listFilesOnSD() {
   root.close();
 }
 
-// Clear a file from SD and reset line counter if today
 inline void clearFromSDByName(const char* fname) {
   if (SD.exists(fname)) {
     if (SD.remove(fname)) {
       Serial.println(F("Log cleared."));
-      // If clearing today's file, reset lineCounter
       DateTime now = getNowSafe();
       char today[16];
       snprintf(today, sizeof(today), "%04u%02u%02u.csv", now.year(), now.month(), now.day());

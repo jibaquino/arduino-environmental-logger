@@ -6,19 +6,16 @@
 #include <Arduino.h>
 #include "Utils.h"
 
-// RTC instance (must be used in main file)
 extern RTC_DS3231 rtc;
 extern bool rtcOk;
 extern unsigned long fallbackStartMs;
 extern uint32_t fallbackEpoch;
 
-// Pin mapping for I2C recovery
 #if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
   #define PIN_SDA A4
   #define PIN_SCL A5
 #endif
 
-// Recovers stuck I2C bus (for hanging RTC/Sensors)
 inline void recoverI2CBus() {
   Wire.end();
   #if defined(PIN_SDA) && defined(PIN_SCL)
@@ -38,7 +35,6 @@ inline void recoverI2CBus() {
   Wire.setClock(100000);
 }
 
-// Resilient RTC initialization and fallback logic
 inline void safeRtcInit() {
   Wire.begin();
   Wire.setClock(100000);
@@ -64,7 +60,6 @@ inline DateTime getNowSafe() {
   return DateTime(fallbackEpoch + elapsed);
 }
 
-// Sets RTC from string "YYYY-MM-DD hh:mm:ss"
 inline bool setRtcFromString(const char* s) {
   int Y, M, D, h, m, s2;
   if (sscanf(s, "%d-%d-%d %d:%d:%d", &Y, &M, &D, &h, &m, &s2) == 6) {

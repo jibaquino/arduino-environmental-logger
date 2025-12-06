@@ -8,7 +8,6 @@
 #include "RtcHelper.h"
 #include "LcdDisplay.h"
 
-// Parse date string ("", "YYYYMMDD", "YYYY-MM-DD") to filename
 inline bool parseDateToFilename(const char* s, char* out, size_t outSize) {
   if (!s) return false;
   while (*s == ' ' || *s == '\t') s++;
@@ -35,13 +34,10 @@ inline void checkSerialInput() {
     if (c == '\n' || c == '\r') continue;
     c = toupper(c);
     switch (c) {
-      case 'F': {
-        // List all SD files
+      case 'F':
         listFilesOnSD();
         break;
-      }
       case 'R': {
-        // Read file
         char buf[32]; uint8_t idx = 0;
         unsigned long start = millis();
         while (idx < sizeof(buf)-1 && millis() - start < 500) {
@@ -61,7 +57,6 @@ inline void checkSerialInput() {
         break;
       }
       case 'C': {
-        // Clear file
         char buf[32]; uint8_t idx = 0;
         unsigned long start = millis();
         while (idx < sizeof(buf)-1 && millis() - start < 500) {
@@ -103,27 +98,6 @@ inline void checkSerialInput() {
         } else {
           Serial.println(F("Bad time. Use: TYYYY-MM-DD hh:mm:ss"));
         }
-        break;
-      }
-      case 'I': {
-        char buf[16]; uint8_t idx = 0;
-        unsigned long start = millis();
-        while (idx < sizeof(buf)-1 && millis() - start < 500) {
-          if (Serial.available()) {
-            char ch = Serial.read();
-            if (ch == '\n' || ch == '\r') break;
-            buf[idx++] = ch;
-          }
-        }
-        buf[idx] = 0;
-        char* p = buf;
-        while (*p == ' ' || *p == '\t') p++;
-        int secs = atoi(p);
-        if (secs < 1) secs = 1;
-        lcdCycleMs = (unsigned long)secs * 1000UL;
-        Serial.print(F("LCD cycle set to "));
-        Serial.print(secs);
-        Serial.println(F("s"));
         break;
       }
       default:
