@@ -44,8 +44,10 @@ void loop() {
   unsigned long nowMs = millis();
 
   if (nowMs - lastReadMs >= sensorSeqDelays[sensorSeq]) {
+    DateTime nowTs = getNowSafe();
     readSensor(*sensorSeqPtrs[sensorSeq]);
-    logSingleSensor(*sensorSeqPtrs[sensorSeq], getNowSafe());
+    sensorSeqPtrs[sensorSeq]->lastReadTime = nowTs;
+    logSingleSensor(*sensorSeqPtrs[sensorSeq], nowTs);
     lastReadMs = nowMs;
     sensorSeq = (sensorSeq + 1) % 3;
   }

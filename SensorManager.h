@@ -4,6 +4,7 @@
 #include "DHT.h"
 #include <Adafruit_Sensor.h>
 #include <Arduino.h>
+#include <RTClib.h>
 
 #define DHTTYPE DHT22
 
@@ -16,6 +17,7 @@ struct Sensor {
     uint8_t failCount;
     const char* label;
     uint8_t pin;
+    DateTime lastReadTime;
 };
 
 inline Sensor initializeSensor(uint8_t pin, const char* label) {

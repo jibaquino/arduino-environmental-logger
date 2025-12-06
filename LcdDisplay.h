@@ -29,22 +29,51 @@ inline void initLcdSubsystem() {
 
 inline void printLcdFor(const Sensor* sensor) {
   LiquidCrystal_I2C& lcd = getLcd();
-  DateTime now = getNowSafe();
+  DateTime ts = sensor->lastReadTime;
 
-  char label[7];
-  strncpy(label, sensor->label, 6);
-  size_t labellen = strlen(label);
-  for (size_t i = labellen; i < 6; i++) label[i] = ' ';
-  label[6] = '\0';
+  // Format label: max 5 chars
+  char labelBuf[6];
+  strncpy(labelBuf, sensor->label, 5);
+  labelBuf[5] = '\0';
 
+  // Line 1: HH:mm:ss Txx.xxC
+  char tb[10];
+  if (sensor->lastHasT) dtostrf(sensor->lastTemp, 0, 2, tb); else strcpy(tb, "--.--");
   char line1[LCD_COLS + 1];
-  snprintf(line1, sizeof(line1), "%s P%02u %02u:%02u", label, sensor->pin, now.hour(), now.minute());
+  snprintf(line1, sizeof(line1), "%02u:%02u:%02u T%sC", ts.hour(), ts.minute(), ts.second(), tb);
+
+  // Line 2: 02R1LMA RH99.20%
+  // 02 is pin (always 2 digits), then label (up to 5 chars, left-padded with spaces if short)
+  char labelFixed[6];
+  size_t labelLen = strlen(labelBuf);
+  memset(labelFixed, ' ', 5); // fill with spaces
+  memcpy(labelFixed + (5 - labelLen), labelBuf, labelLen); // right-align if short
+  labelFixed[5] = '\0';
+
+  char hb[10], rhOut[12];
+  if (sensor->lastHasH) {
+    if ((int)(sensor->lastHum + 0.05) >= 100) {
+      strcpy(hb, "100.0");
+      snprintf(rhOut, sizeof(rhOut), "RH%s%%", hb);
+    } else {
+      dtostrf(sensor->lastHum, 6, 2, hb); // always produce xx.yy with leading spaces if any
+      // Remove leading spaces for alignment
+      char* firstDigit = hb;
+      while (*firstDigit == ' ') firstDigit++;
+      snprintf(rhOut, sizeof(rhOut), "RH%.5s%%", firstDigit);
+    }
+  } else {
+    snprintf(rhOut, sizeof(rhOut), "RH--.--%%");
+  }
 
   char line2[LCD_COLS + 1];
-  char tb[10], hb[10];
-  if (sensor->lastHasT) dtostrf(sensor->lastTemp, 0, 2, tb); else strcpy(tb, "--.--");
-  if (sensor->lastHasH) dtostrf(sensor->lastHum, 0, 2, hb); else strcpy(hb, "--.--");
-  snprintf(line2, sizeof(line2), "T%sC RH%s%%", tb, hb);
+  snprintf(line2, sizeof(line2), "%02u%s %s", sensor->pin, labelFixed, rhOut);
+
+  // Padding for display
+  int len1 = strnlen(line1, sizeof(line1));
+  for (int i = len1; i < LCD_COLS; i++) line1[i] = ' ';
+  line1[LCD_COLS] = '\0';
+
   int len2 = strnlen(line2, sizeof(line2));
   for (int i = len2; i < LCD_COLS; i++) line2[i] = ' ';
   line2[LCD_COLS] = '\0';
