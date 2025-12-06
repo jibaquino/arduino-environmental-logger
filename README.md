@@ -2,133 +2,109 @@
 
 ## Overview
 
-This project is an environmental data logger for Arduino-based systems featuring modular sensor and logging support. It uses DHT22 sensors, a DS3231 RTC, I2C LCD, and SD card for reliable environmental data collection. All configuration is explicit—sensor setup, labels, and per-sensor delays are directly visible and modifiable in the main sketch for full user control.
+Environmental data logging for Arduino boards using DHT22 sensors, a DS3231 RTC, I2C LCD, and SD card. Highly memory-efficient: supports up to 6 sensors (AVR Uno/Nano RAM limit), modular design, sequential polling and logging, and fully customizable sensor hardware.
 
 ---
 
 ## Hardware Supported
 
-- DHT22 (AM2302) Temperature/Humidity Sensors
+- DHT22 (AM2302) Humidity/Temperature Sensors
 - DS3231 Real-Time Clock (RTC)
 - I2C LCD (LiquidCrystal_I2C compatible)
-- SD Card Module (data logging)
-- Arduino-compatible microcontroller
+- SD Card Module
+- Arduino-compatible microcontroller (Uno/Nano/Mega, etc.)
 
 ---
 
-## Configuration
+## RAM-Optimized Design
 
-### 1. Sensor and Delay Setup
-
-In `sketch_nov4a.ino`, you declare all sensors with clear configuration:
-
-```cpp
-Sensor sensor0 = initializeSensor(6, "MERCUR");
-Sensor sensor1 = initializeSensor(7, "VENUS");
-Sensor sensor2 = initializeSensor(8, "EARTH");
-```
-
-Modify pin numbers and labels as required.
-
-Per-sensor polling delays and order are fully user-controlled:
-
-```cpp
-const unsigned long sensorSeqDelays[] = {5000, 10000, 15000}; // ms, per sensor
-Sensor* sensorSeqPtrs[] = {&sensor0, &sensor1, &sensor2};     // order: MERCURY, VENUS, EARTH
-```
-
-**Polling is strictly sequential:**  
-The logger waits for the first delay, reads/logs the first sensor, waits for the next delay, reads/logs the second, etc.—then repeats.  
-This ensures logs follow a stepping schedule like:
-- 08:00:00 MERCURY
-- 08:00:05 VENUS
-- 08:00:15 EARTH
-- 08:00:30 MERCURY
-- ...
-
-### 2. SD Card
-
-Specify the SD card CS pin (`SD_CS_PIN`, e.g., 10).  
-SD is initialized at startup, and logs are written in CSV format with daily file rotation.
-
-### 3. LCD Display
-
-LCD address/size is set in `LcdDisplay.h`:
-
-```cpp
-#define LCD_ADDR 0x27
-#define LCD_COLS 16
-#define LCD_ROWS 2
-```
-The LCD automatically cycles through sensors for quick viewing.
-
-### 4. RTC
-
-No special configuration needed if you're using a DS3231 RTC.
+- **No global Sensor or DHT objects:** Only minimal per-sensor arrays (temp, hum, time) in RAM.
+- **PROGMEM usage:** Sensor label strings stored in flash, not RAM.
+- **Compact timestamps:** Stored as uint32_t Unix epoch seconds per sensor.
+- **Validity flags:** `NAN` is used to mark invalid readings (saves extra bool arrays).
+- **All wiring, delays, and sensor count:**
+  - Edit `SensorGlobals.h` to add sensors (pins and labels).
+  - Adjust `MAX_SENSORS` as needed.
 
 ---
 
-## Adding Sensors
+## Configuration Example
 
-1. Add/init a new Sensor instance in `sketch_nov4a.ino` with your pin/label.
-2. Add a pointer to it in `sensorSeqPtrs[]` and specify its delay in `sensorSeqDelays[]`.
-3. Update LCD or logging order by adjusting pointer arrays.
-4. Order, timing, and naming/labels are entirely under user control in the main sketch.
+**In `SensorGlobals.h`:**
+```cpp
+#define MAX_SENSORS 6
+
+extern uint8_t sensorPins[MAX_SENSORS];
+extern const char sensorLabels[MAX_SENSORS][7];
+extern unsigned long sensorSeqDelays[MAX_SENSORS];
+extern uint8_t NUM_SENSORS;
+extern float lastTemps[MAX_SENSORS];
+extern float lastHums[MAX_SENSORS];
+extern uint32_t lastReadTimes[MAX_SENSORS];
+```
+
+**In `sketch_nov4a.ino`:**
+```cpp
+uint8_t sensorPins[MAX_SENSORS]   = {6, 7, 8, 9, 2, 3};
+const char sensorLabels[MAX_SENSORS][7] PROGMEM = {"MERC", "VENS", "EARTH", "MARS", "JUPTR", "SATRN"};
+unsigned long sensorSeqDelays[MAX_SENSORS] = {5000, 10000, 15000, 15000, 15000, 3000};
+uint8_t NUM_SENSORS = 6;
+float lastTemps[MAX_SENSORS] = {0};
+float lastHums[MAX_SENSORS] = {0};
+uint32_t lastReadTimes[MAX_SENSORS];
+```
+
+- Add/edit pins and sensor labels directly in flash.
+- Delays (ms) and order are fully configurable.
+- Add or remove sensors by adjusting MAX_SENSORS and arrays.
 
 ---
 
-## Data Format
+## How It Works
 
-- CSV format, daily files
-- Columns: line number, timestamp, label, pin, temperature, humidity
+- **Polling:** Sensors are read sequentially with user-configurable delays. Each reading uses a stack-allocated DHT object, minimizing RAM.
+- **Results:** Latest values are stored in per-sensor arrays; LCD display and serial/SD logs draw from these arrays.
+- **Display:** LCD shows HH:mm:ss, temperature and humidity for each sensor in cycling order, using the readings' actual timestamps.
+- **Logging:** Data is written to SD card in CSV format. All sensor labels are copied from PROGMEM and logged as regular strings.
+
+---
+
+## CSV Data Format
+
+- Columns: no, timestamp, sensor label, pin, temperature, humidity
 
 Example:
 ```
-1,2025-12-06 08:00:00,MERCUR,6,24.3,41.2
-2,2025-12-06 08:00:05,VENUS,7,23.1,42.7
-3,2025-12-06 08:00:15,EARTH,8,25.7,43.0
+1,2025-12-06 13:30:00,MERC,6,24.3,41.2
+2,2025-12-06 13:30:06,VENS,7,23.1,42.7
 ```
 
 ---
 
 ## Serial Commands
 
-The following serial commands are available (type commands in serial monitor and press ENTER):
+- `F` — List SD card files.
+- `R [date]` — Read log by date (default: today).
+- `C [date]` — Clear log by date.
+- `TYYYY-MM-DD hh:mm:ss` — Set RTC date/time.
 
-- `F`  
-  List all files on SD card.
+*Commands are case-insensitive. Dates: YYYYMMDD or YYYY-MM-DD.*
 
-- `R` or `R [date]`  
-  Read a log file by date.  
-  - Examples:  
-    `R` (default: today)  
-    `R 20251206` (read Dec 6, 2025)  
-    `R 2025-12-06` (same, allowed formats: YYYYMMDD or YYYY-MM-DD)
+---
 
-- `C` or `C [date]`  
-  Clear a log file by date.  
-  - Examples:  
-    `C` (clears today’s log)  
-    `C 20251206`  
-    `C 2025-12-06`
+## Adding Sensors
 
-- `TYYYY-MM-DD hh:mm:ss`  
-  Set the RTC date/time.  
-  - Example:  
-    `T2025-12-06 11:59:00`
-
-**Notes:**  
-- Commands are case-insensitive; whitespace before/after is ignored.
-- Incorrect date/time format will show a help message.
-- LCD interval can be set at runtime without changing the code.
+1. Increase MAX_SENSORS if needed, update array initializations in both `SensorGlobals.h` and `.ino`.
+2. Add new pin and 5-char label (truncate longer names).
+3. Set custom polling delay as needed.
 
 ---
 
 ## Troubleshooting
 
-- If you see empty log fields, check sensor connections.
-- SD must be formatted FAT/FAT32 and properly wired.
-- RTC must run for logging timestamps.
+- For RAM errors or resets: check MAX_SENSORS and reduce if needed.
+- If LCD or logs show "--.--" or "NAN", check wiring, pin config, and power limits.
+- Labels over 5 chars are truncated in the display and logs.
 
 ---
 
@@ -136,7 +112,7 @@ The following serial commands are available (type commands in serial monitor and
 
 - Adafruit DHT Sensor Library
 - Adafruit Unified Sensor
-- RTClib
+- RTClib (by Adafruit)
 - LiquidCrystal_I2C
 
 ---
