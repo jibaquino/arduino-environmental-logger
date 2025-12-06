@@ -1,14 +1,15 @@
 #ifndef UTILS_H
 #define UTILS_H
 
+#include "SensorManager.h"
 #include <Arduino.h>
 #include <RTClib.h>
 
 // Returns free SRAM (for diagnostics/debug)
 inline int freeRam() {
-  extern int __heap_start, *__brkval;
-  int v;
-  return (int)&v - (int)(__brkval == 0 ? &__heap_start : __brkval);
+    extern int __heap_start, *__brkval;
+    int v;
+    return (int) &v - (__brkval == 0 ? (int) &__heap_start : (int) __brkval);
 }
 
 // Formats a DateTime as "YYYY-MM-DD HH:MM:SS"

@@ -20,15 +20,9 @@ bool rtcOk = false;
 unsigned long fallbackStartMs = 0;
 uint32_t fallbackEpoch = 0;
 
-DHT dht0(DHT_PINS[0], DHTTYPE);
-DHT dht1(DHT_PINS[1], DHTTYPE);
-DHT dht2(DHT_PINS[2], DHTTYPE);
-DHT* dhts[NUM_SENSORS] = { &dht0, &dht1, &dht2 };
-float lastTemps[NUM_SENSORS];
-float lastHums[NUM_SENSORS];
-bool lastHasT[NUM_SENSORS];
-bool lastHasH[NUM_SENSORS];
-uint8_t dhtFailedCount[NUM_SENSORS] = {0}; // Tracks consecutive read failures for each sensor (sanity check)
+Sensor sensor0 = initializeSensor(6, "MERCUR");
+Sensor sensor1 = initializeSensor(7, "VENUS");
+Sensor sensor2 = initializeSensor(8, "EARTH");
 
 LiquidCrystal_I2C lcd(LCD_ADDR, LCD_COLS, LCD_ROWS);
 uint8_t lcdSensorIndex = 0;
@@ -53,7 +47,7 @@ void setup() {
   Serial.println(F("[boot] start"));
 
   // DHT/Cached sensor readings
-  sensorManagerInit();
+  // sensorManagerInit();  // Initialization now handled by direct Sensor object construction
 
   // Delays now configured in SensorManager.h as DHT_DELAYS[]
 
@@ -87,10 +81,10 @@ void setup() {
   }
 
   delay(2000); // Let DHTs settle
-  logOnceHelper();
 
   lcdSensorIndex = 0;
-  printLcdFor(lcdSensorIndex);
+  const Sensor* lcdSensors[] = { &sensor0, &sensor1, &sensor2 };
+  printLcdFor(lcdSensors[lcdSensorIndex]);
 
   Serial.println(F("[boot] setup done"));
 }
@@ -99,24 +93,28 @@ void setup() {
 void loop() {
   checkSerialInput();
 
+  static unsigned long lastReadMs = 0;
+  static uint8_t sensorSeq = 0;
+  const unsigned long sensorSeqDelays[] = {5000, 10000, 15000};
+  Sensor* sensorSeqPtrs[] = {&sensor0, &sensor1, &sensor2};
+
   unsigned long nowMs = millis();
 
-  // Dynamic per-sensor stepping
-  static bool firstLoop = true;
-  if (firstLoop || (nowMs - lastSensorProcessMs >= DHT_DELAYS[currentSensorIndex])) {
-    firstLoop = false;
-    lastSensorProcessMs = nowMs;
-
-    // Process the current sensor (read + log)
-    readSensorAt(currentSensorIndex, lastTemps, lastHums, lastHasT, lastHasH);
-
-    // Logging: write only this sensor to CSV for correct per-sensor timestamps/delays
-    logSingleSensor(currentSensorIndex);
-
-    // Advance to next sensor, wrap around
-    currentSensorIndex = (currentSensorIndex + 1) % NUM_SENSORS;
+  if (nowMs - lastReadMs >= sensorSeqDelays[sensorSeq]) {
+    readSensor(*sensorSeqPtrs[sensorSeq]);
+    logSingleSensor(*sensorSeqPtrs[sensorSeq], getNowSafe());
+    lastReadMs = nowMs;
+    sensorSeq = (sensorSeq + 1) % 3;
   }
 
-  // LCD sensor cycling
-  lcdCycleIfNeeded();
+  // LCD cycling
+  static uint8_t lcdSensorIndex = 0;
+  static unsigned long lastLcdMs = 0;
+  const unsigned long lcdCycleMs = 3000;
+  const Sensor* lcdSensors[] = { &sensor0, &sensor1, &sensor2 };
+  if (nowMs - lastLcdMs >= lcdCycleMs) {
+    lastLcdMs = nowMs;
+    lcdSensorIndex = (lcdSensorIndex + 1) % 3;
+    printLcdFor(lcdSensors[lcdSensorIndex]);
+  }
 }

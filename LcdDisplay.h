@@ -34,27 +34,26 @@ inline void lcdInit() {
 }
 
  // Print one sensor's readings on the LCD
-inline void printLcdFor(uint8_t idx) {
-  if (idx >= NUM_SENSORS) idx = 0;
+// Accept a pointer to the Sensor object you want to display
+inline void printLcdFor(const Sensor* sensor) {
   DateTime now = getNowSafe();
 
-  //--- Line 1: Label (6 chars, pad right), "P" + 2-digit pin, time HH:mm ---
+  //--- Line 1: Label (6 chars, pad right), pin not available, time HH:mm ---
   char label[7];
-  strncpy(label, DHT_LABELS[idx], 6);
+  strncpy(label, sensor->label, 6);
   size_t labellen = strlen(label);
   for (size_t i = labellen; i < 6; i++) label[i] = ' ';
   label[6] = '\0';
 
-  uint8_t pinNum = DHT_PINS[idx];
-
+  // Display pin as "P" and two-digit (pad to spec, e.g., "P06")
   char line1[LCD_COLS + 1];
-  snprintf(line1, sizeof(line1), "%s P%02u %02u:%02u", label, pinNum, now.hour(), now.minute());
+  snprintf(line1, sizeof(line1), "%s P%02u %02u:%02u", label, sensor->pin, now.hour(), now.minute());
 
   // Line 2: "Txx.xxC RHyy.yy%"
   char line2[LCD_COLS + 1];
   char tb[10], hb[10];
-  if (lastHasT[idx]) dtostrf(lastTemps[idx], 0, 2, tb); else strcpy(tb, "--.--");
-  if (lastHasH[idx]) dtostrf(lastHums[idx], 0, 2, hb); else strcpy(hb, "--.--");
+  if (sensor->lastHasT) dtostrf(sensor->lastTemp, 0, 2, tb); else strcpy(tb, "--.--");
+  if (sensor->lastHasH) dtostrf(sensor->lastHum, 0, 2, hb); else strcpy(hb, "--.--");
   snprintf(line2, sizeof(line2), "T%sC RH%s%%", tb, hb);
   int len2 = strnlen(line2, sizeof(line2));
   for (int i = len2; i < LCD_COLS; i++) line2[i] = ' ';
@@ -69,14 +68,6 @@ inline void printLcdFor(uint8_t idx) {
   delay(5);
 }
 
-// Cycles to the next sensor (non-blocking, call in loop)
-inline void lcdCycleIfNeeded() {
-  unsigned long nowMs = millis();
-  if (nowMs - lastLcdMs >= lcdCycleMs) {
-    lastLcdMs = nowMs;
-    lcdSensorIndex = (lcdSensorIndex + 1) % NUM_SENSORS;
-    printLcdFor(lcdSensorIndex);
-  }
-}
+// Removed lcdCycleIfNeeded: LCD cycling logic is now fully handled by the main sketch.
 
 #endif // LCD_DISPLAY_H

@@ -86,10 +86,6 @@ inline void checkSerialInput() {
         }
         break;
       }
-      case 'L': {
-        logOnceHelper();
-        break;
-      }
       case 'T': {
         char buf[32]; uint8_t idx = 0;
         unsigned long start = millis();

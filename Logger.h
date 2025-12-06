@@ -69,14 +69,14 @@ inline bool writeCsvRow(File& f, unsigned long lineNo, const char* timestamp, co
   return true;
 }
 
-// Log only the specified sensor index (logs single row with its own timestamp and correct file handling)
-inline void logSingleSensor(uint8_t sensorIdx) {
-  DateTime now = getNowSafe();
+// Log a single Sensor DTO (logs single row with its own timestamp and correct file handling)
+// Pin value now comes from inside the DTO, no external parameter needed
+inline void logSingleSensor(const Sensor& sensor, const DateTime& ts) {
   char thisFileName[16];
-  setDailyFilename(now);
+  setDailyFilename(ts);
   strncpy(thisFileName, currentFileName, sizeof(thisFileName));
   thisFileName[sizeof(thisFileName)-1] = 0;
-  formatTimestamp(now, tsBuf, sizeof(tsBuf));
+  formatTimestamp(ts, tsBuf, sizeof(tsBuf));
 
   unsigned long localLineCounter = 0;
   if (sdReady && SD.exists(thisFileName)) {
@@ -90,7 +90,7 @@ inline void logSingleSensor(uint8_t sensorIdx) {
   }
   writeHeaderIfEmpty(f);
   localLineCounter++;
-  writeCsvRow(f, localLineCounter, tsBuf, DHT_LABELS[sensorIdx], DHT_PINS[sensorIdx], lastTemps[sensorIdx], lastHasT[sensorIdx], lastHums[sensorIdx], lastHasH[sensorIdx]);
+  writeCsvRow(f, localLineCounter, tsBuf, sensor.label, sensor.pin, sensor.lastTemp, sensor.lastHasT, sensor.lastHum, sensor.lastHasH);
   f.close();
 
   // If writing to today's file, update global lineCounter
@@ -102,13 +102,7 @@ inline void logSingleSensor(uint8_t sensorIdx) {
   }
 }
 
-// Log all sensors at once (compat use: setup, serial command 'L')
-inline void logOnceHelper() {
-  for (uint8_t i = 0; i < NUM_SENSORS; i++) {
-    readSensorAt(i, lastTemps, lastHums, lastHasT, lastHasH); // Ensure latest
-    logSingleSensor(i);
-  }
-}
+// logOnceHelper removed – log only explicitly as needed by user logic.
 
 // Read a file from SD and send to Serial
 inline void readFromSDByName(const char* fname) {
