@@ -33,19 +33,22 @@ inline void lcdInit() {
   lcd.clear();
 }
 
-// Print one sensor's readings on the LCD
+ // Print one sensor's readings on the LCD
 inline void printLcdFor(uint8_t idx) {
   if (idx >= NUM_SENSORS) idx = 0;
   DateTime now = getNowSafe();
 
-  // Line 1: "S%02u HH:MM:SS RRR"
-  char line1[LCD_COLS + 1];
+  //--- Line 1: Label (6 chars, pad right), "P" + 2-digit pin, time HH:mm ---
+  char label[7];
+  strncpy(label, DHT_LABELS[idx], 6);
+  size_t labellen = strlen(label);
+  for (size_t i = labellen; i < 6; i++) label[i] = ' ';
+  label[6] = '\0';
+
   uint8_t pinNum = DHT_PINS[idx];
-  int ram = freeRam();
-  if (ram < 0)   ram = 0;
-  if (ram > 999) ram = 999;
-  snprintf(line1, sizeof(line1), "S%02u %02u:%02u:%02u %03u",
-           pinNum, now.hour(), now.minute(), now.second(), ram);
+
+  char line1[LCD_COLS + 1];
+  snprintf(line1, sizeof(line1), "%s P%02u %02u:%02u", label, pinNum, now.hour(), now.minute());
 
   // Line 2: "Txx.xxC RHyy.yy%"
   char line2[LCD_COLS + 1];

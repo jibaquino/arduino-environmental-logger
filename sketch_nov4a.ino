@@ -25,6 +25,7 @@ float lastTemps[NUM_SENSORS];
 float lastHums[NUM_SENSORS];
 bool lastHasT[NUM_SENSORS];
 bool lastHasH[NUM_SENSORS];
+uint8_t dhtFailedCount[NUM_SENSORS] = {0}; // Tracks consecutive read failures for each sensor (sanity check)
 
 LiquidCrystal_I2C lcd(LCD_ADDR, LCD_COLS, LCD_ROWS);
 uint8_t lcdSensorIndex = 0;
@@ -39,7 +40,6 @@ char tBuf[10];
 char hBuf[10];
 
  // ----- Dynamic per-sensor delay setup -----
-unsigned long sensorDelays[NUM_SENSORS]; // Set below in setup, or edit each value after increasing NUM_SENSORS.
 uint8_t currentSensorIndex = 0;
 unsigned long lastSensorProcessMs = 0;
 
@@ -52,10 +52,7 @@ void setup() {
   // DHT/Cached sensor readings
   sensorManagerInit();
 
-  // Set default delays (edit values as needed for your number of sensors)
-  for (uint8_t i = 0; i < NUM_SENSORS; i++) {
-    sensorDelays[i] = 2000; // Default 2 seconds: customize per sensor (ms)
-  }
+  // Delays now configured in SensorManager.h as DHT_DELAYS[]
 
   // RTC
   safeRtcInit();
@@ -103,20 +100,15 @@ void loop() {
 
   // Dynamic per-sensor stepping
   static bool firstLoop = true;
-  if (firstLoop || (nowMs - lastSensorProcessMs >= sensorDelays[currentSensorIndex])) {
+  if (firstLoop || (nowMs - lastSensorProcessMs >= DHT_DELAYS[currentSensorIndex])) {
     firstLoop = false;
     lastSensorProcessMs = nowMs;
 
     // Process the current sensor (read + log)
     readSensorAt(currentSensorIndex, lastTemps, lastHums, lastHasT, lastHasH);
 
-    // Logging
-    // Use logOnceHelper if it already handles single-sensor log,
-    // otherwise manually log just this sensor (requires updating Logger.h if not supported)
-    // Here's pseudo-code, adjust if needed:
-    // logSingleSensor(currentSensorIndex);
-    // For now, call logOnceHelper() which may log all sensors if not refactored
-    logOnceHelper();
+    // Logging: write only this sensor to CSV for correct per-sensor timestamps/delays
+    logSingleSensor(currentSensorIndex);
 
     // Advance to next sensor, wrap around
     currentSensorIndex = (currentSensorIndex + 1) % NUM_SENSORS;

@@ -40,16 +40,19 @@ inline unsigned long countDataLinesInFile(const char* fname) {
 
 inline void writeHeaderIfEmpty(File& f) {
   if (f && f.size() == 0) {
-    f.println(F("No.,Timestamp,Sensor Pin,Temperature,Humidity"));
+    f.println(F("No.,Timestamp,Sensor Label,Sensor Pin,Temperature,Humidity"));
   }
 }
 
 // Write CSV row for one sensor (returns true on success)
-inline bool writeCsvRow(File& f, unsigned long lineNo, const char* timestamp, uint8_t pin, float temp, bool hasT, float hum, bool hasH)
+// Added: label parameter before pin
+inline bool writeCsvRow(File& f, unsigned long lineNo, const char* timestamp, const char* label, uint8_t pin, float temp, bool hasT, float hum, bool hasH)
 {
   f.print(lineNo);
   f.print(',');
   f.print(timestamp);
+  f.print(',');
+  f.print(label); // Sensor label (no comma if blank, user should ensure proper format)
   f.print(',');
   f.print(pin);
   f.print(',');
@@ -66,61 +69,44 @@ inline bool writeCsvRow(File& f, unsigned long lineNo, const char* timestamp, ui
   return true;
 }
 
-// SD card log action: open file, write header, add per-sensor rows (handles midnight/date change per sensor)
-inline void logOnceHelper() {
-  float temps[NUM_SENSORS];
-  float hums[NUM_SENSORS];
-  bool hasT[NUM_SENSORS];
-  bool hasH[NUM_SENSORS];
-  readAllSensors(temps, hums, hasT, hasH);
+// Log only the specified sensor index (logs single row with its own timestamp and correct file handling)
+inline void logSingleSensor(uint8_t sensorIdx) {
+  DateTime now = getNowSafe();
+  char thisFileName[16];
+  setDailyFilename(now);
+  strncpy(thisFileName, currentFileName, sizeof(thisFileName));
+  thisFileName[sizeof(thisFileName)-1] = 0;
+  formatTimestamp(now, tsBuf, sizeof(tsBuf));
 
-  // Cache latest readings
-  for (uint8_t i = 0; i < NUM_SENSORS; i++) {
-    lastTemps[i] = temps[i];
-    lastHums[i]  = hums[i];
-    lastHasT[i]  = hasT[i];
-    lastHasH[i]  = hasH[i];
+  unsigned long localLineCounter = 0;
+  if (sdReady && SD.exists(thisFileName)) {
+    localLineCounter = countDataLinesInFile(thisFileName);
   }
 
-  char prevFileName[16] = "";
-  unsigned long localLineCounter = 0;
+  File f = SD.open(thisFileName, FILE_WRITE);
+  if (!f) {
+    Serial.println(F("[sd] open failed"));
+    return;
+  }
+  writeHeaderIfEmpty(f);
+  localLineCounter++;
+  writeCsvRow(f, localLineCounter, tsBuf, DHT_LABELS[sensorIdx], DHT_PINS[sensorIdx], lastTemps[sensorIdx], lastHasT[sensorIdx], lastHums[sensorIdx], lastHasH[sensorIdx]);
+  f.close();
 
+  // If writing to today's file, update global lineCounter
+  DateTime todayNow = getNowSafe();
+  char todayFileName[16];
+  setDailyFilename(todayNow);
+  if (strcmp(thisFileName, todayFileName) == 0) {
+    lineCounter = localLineCounter;
+  }
+}
+
+// Log all sensors at once (compat use: setup, serial command 'L')
+inline void logOnceHelper() {
   for (uint8_t i = 0; i < NUM_SENSORS; i++) {
-    // Capture current timestamp and filename for each sensor
-    DateTime now = getNowSafe();
-    char thisFileName[16];
-    setDailyFilename(now);
-    strncpy(thisFileName, currentFileName, sizeof(thisFileName));
-    thisFileName[sizeof(thisFileName)-1] = 0;
-    formatTimestamp(now, tsBuf, sizeof(tsBuf));
-
-    // If the file changed vs. previous sensor, reload line count
-    if (strcmp(thisFileName, prevFileName) != 0) {
-      localLineCounter = 0;
-      if (sdReady && SD.exists(thisFileName)) {
-        localLineCounter = countDataLinesInFile(thisFileName);
-      }
-      strncpy(prevFileName, thisFileName, sizeof(prevFileName));
-      prevFileName[sizeof(prevFileName)-1] = 0;
-    }
-
-    File f = SD.open(thisFileName, FILE_WRITE);
-    if (!f) {
-      Serial.println(F("[sd] open failed"));
-      continue;
-    }
-    writeHeaderIfEmpty(f);
-    localLineCounter++;
-    writeCsvRow(f, localLineCounter, tsBuf, DHT_PINS[i], temps[i], hasT[i], hums[i], hasH[i]);
-    f.close();
-
-    // If writing to today's file, update global lineCounter
-    DateTime todayNow = getNowSafe();
-    char todayFileName[16];
-    setDailyFilename(todayNow);
-    if (strcmp(thisFileName, todayFileName) == 0) {
-      lineCounter = localLineCounter;
-    }
+    readSensorAt(i, lastTemps, lastHums, lastHasT, lastHasH); // Ensure latest
+    logSingleSensor(i);
   }
 }
 
