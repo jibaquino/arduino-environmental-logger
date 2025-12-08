@@ -9,7 +9,7 @@ This project is a self-contained environmental datalogger for Arduino boards wit
 ## Quick Start
 
 1. **Wire up your Arduino** per [docs/Hardware.md](docs/Hardware.md).
-2. **Flash the firmware** (`sketch_nov4a.ino`).
+2. **Flash the firmware** [src/src.ino](src/src.ino).
 3. **Install required libraries** (see [docs/Building.md](docs/Building.md)).
 4. **Configure sensors if needed** ([docs/SensorConfig.md](docs/SensorConfig.md)).
 5. **Check live data** on the LCD or log files on SD.
